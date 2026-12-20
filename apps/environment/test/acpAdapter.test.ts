@@ -281,10 +281,12 @@ describe("Claude Code's direct ACP model IDs", () => {
       execFileSync("git", ["init", "-q", work]);
       execFileSync("git", ["apply", patch], { cwd: work });
       fs.symlinkSync(path.join(packageRoot, "node_modules"), path.join(work, "node_modules"), "dir");
-      const source = fs.readFileSync(file, "utf8").replace(
-        /from "(\.\.?\/[^"]+)"/g,
-        (_, specifier: string) => `from ${JSON.stringify(path.resolve(path.dirname(original), specifier))}`,
-      );
+      const source = fs
+        .readFileSync(file, "utf8")
+        .replace(
+          /from "(\.\.?\/[^"]+)"/g,
+          (_, specifier: string) => `from ${JSON.stringify(path.resolve(path.dirname(original), specifier))}`,
+        );
       fs.writeFileSync(file, source);
       makePatchedAdapter = ((await import(/* @vite-ignore */ file)) as { makeAcpAdapter: typeof makeAcpAdapter })
         .makeAcpAdapter;
@@ -314,11 +316,7 @@ describe("Claude Code's direct ACP model IDs", () => {
     };
   };
 
-  const setup = Effect.fn("setupDirectClaude")(function* (
-    model: string,
-    directCliSignIn: boolean,
-    version?: string,
-  ) {
+  const setup = Effect.fn("setupDirectClaude")(function* (model: string, directCliSignIn: boolean, version?: string) {
     const { adapter, instanceId, cwd, agentLog } = yield* makeHarness("claude", script, {
       makeAdapter: makePatchedAdapter,
       flavor: { directSignedIn: () => true, ...(version === undefined ? {} : { version }) },
@@ -333,17 +331,19 @@ describe("Claude Code's direct ACP model IDs", () => {
     });
     const session = sessionFor(new Map(), providerSessionId, cwd, threadId);
     session.directCliSignIn = directCliSignIn;
-    const open = adapter.openSession({ threadId, providerSessionId, modelSelection, runtimePolicy }).pipe(
-      Effect.provideService(CliSpawn, session),
-    );
+    const open = adapter
+      .openSession({ threadId, providerSessionId, modelSelection, runtimePolicy })
+      .pipe(Effect.provideService(CliSpawn, session));
     return { open, threadId, instanceId, modelSelection, runtimePolicy, agentLog, session };
   });
 
   it("writes exact IDs on open and model change, and surfaces refusals without retrying an alias", () =>
     test(
       Effect.gen(function* () {
-        const { open, threadId, instanceId, modelSelection, runtimePolicy, agentLog, session } =
-          yield* setup(SONNET, true);
+        const { open, threadId, instanceId, modelSelection, runtimePolicy, agentLog, session } = yield* setup(
+          SONNET,
+          true,
+        );
         const runtime = yield* open;
         const providerThread = yield* runtime
           .ensureThread({ threadId, modelSelection, runtimePolicy })
@@ -402,7 +402,8 @@ describe("Claude Code's direct ACP model IDs", () => {
           ),
         ).toBe(false);
       }),
-    ));
+    ),
+  );
 });
 
 describe("ACP adapter flavors (Claude Code & OpenCode)", () => {
