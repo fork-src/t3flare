@@ -8,6 +8,7 @@
 // Turn limit).
 import {
   type ChatAttachment,
+  type ModelSelection,
   type ProviderDriverKind,
   type ProviderInstanceId,
   type ServerProvider,
@@ -66,7 +67,13 @@ import {
 } from "./acpFlavor.ts";
 import { RESERVED_SERVER_NAMES } from "@t3flare/harness-registry/mcp";
 import { t3McpForCli } from "./relayedMcp.ts";
-import { claudeEndpoints, claudeModelId, claudeModelsOf, isClaudeRelayModel } from "./claudeEndpoints.ts";
+import {
+  claudeEndpoints,
+  claudeModelId,
+  claudeModelsOf,
+  isClaudeRelayModel,
+  isClaudeVersionedModel,
+} from "./claudeEndpoints.ts";
 import { CLAUDE_SIGN_IN_DRIVER, makeClaudeCliAuth } from "./claudeAuth.ts";
 import { opencodeModelId, opencodeModelsOf } from "./opencodeEndpoints.ts";
 import { refreshOnEndpointsChanged } from "../../endpoints/changes.ts";
@@ -357,6 +364,16 @@ export const acpFlavor = (
   extractSubagentSessionEvent: extractAcpSubagentSessionEvent,
   ...(cli === "claude"
     ? {
+        // Claude ACP advertises family aliases but accepts exact IDs. Only an explicit direct catalog choice can
+        // go beyond those advertised values.
+        canSetUnlistedModel: (model: string, selection: ModelSelection) =>
+          Effect.map(
+            CliSpawn,
+            (session) =>
+              session?.directCliSignIn === true &&
+              selection.model === model &&
+              isClaudeVersionedModel(model, options.version),
+          ),
         extractSubagentUpdate: extractClaudeSubagentUpdate,
         isProvisionalSubagentTool: isClaudeProvisionalSubagentTool,
       }
